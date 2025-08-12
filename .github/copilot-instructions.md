@@ -6,3 +6,5 @@
   - semantic commit を使用する
   - コミット時は、git status を確認し、git add では必ずファイル/ディレクトリを指定し、その後 git status で追加されたファイルを確認し、不要なファイルが含まれないようにすること
 - コマンドの出力が確認できない場合、 get last command / check background terminal を使用して確認すること
+- テストコードが存在する場合、テストが通ってから git commit を行うこと
+  - テストコードを修正する場合は、必要がない限りケースを減らしたりしないこと

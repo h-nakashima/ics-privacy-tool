@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { Command } from 'commander';
 import { DateUtils } from './utils/dateUtils.js';
 
 class ICSSplitter {
@@ -267,57 +268,75 @@ class ICSSplitter {
 
 // コマンドライン実行
 async function main() {
-  const args = process.argv.slice(2);
-  
-  if (args.length === 0) {
-    const dateUtils = new DateUtils();
-    
-    console.log('使用方法: node main.js <input-file> [max-size-mb] [output-dir] [timezone]');
-    console.log('');
-    console.log('例:');
-    console.log('  node main.js calendar.ics');
-    console.log('  node main.js calendar.ics 0.8');
-    console.log('  node main.js calendar.ics 1.0 ./output');
-    console.log('  node main.js calendar.ics 1.0 ./output Asia/Tokyo');
-    console.log('  node main.js calendar.ics 1.0 ./output America/New_York');
-    console.log('');
-    console.log('パラメータ:');
-    console.log('  input-file    : 分割するICSファイル');
-    console.log('  max-size-mb   : 各ファイルの最大サイズ(MB) デフォルト: 1.0');
-    console.log('  output-dir    : 出力ディレクトリ デフォルト: 入力ファイルと同じ');
-    console.log('  timezone      : 変換先タイムゾーン（IANA標準） デフォルト: 変換なし');
-    console.log('');
+  const program = new Command();
+  const dateUtils = new DateUtils();
+
+  // --list-timezones のみの場合の特別処理
+  if (process.argv.includes('--list-timezones')) {
     console.log(dateUtils.getTimezoneHelp());
-    process.exit(1);
+    process.exit(0);
   }
-  
-  const inputFile = args[0];
-  const maxSizeMB = parseFloat(args[1]) || 1.0;
-  const outputDir = args[2] || null;
-  const timezone = args[3] || null;
-  
-  // タイムゾーンの検証
-  if (timezone) {
-    const dateUtils = new DateUtils();
-    if (!dateUtils.isValidTimezone(timezone)) {
-      console.error(`❌ エラー: 無効なタイムゾーン '${timezone}'`);
-      console.error('');
-      console.error(dateUtils.getTimezoneHelp());
-      process.exit(1);
-    }
-  }
-  
-  const splitter = new ICSSplitter({
-    maxSizeBytes: Math.floor(maxSizeMB * 1024 * 1024),
-    targetTimezone: timezone
-  });
-  
-  try {
-    await splitter.splitICSFile(inputFile, outputDir);
-  } catch (error) {
-    console.error('実行エラー:', error.message);
-    process.exit(1);
-  }
+
+  program
+    .name('ics-split')
+    .description('ICSファイルを指定サイズで分割するツール')
+    .version('1.0.0')
+    .argument('<file>', '分割するICSファイル')
+    .option('-s, --size <mb>', '各ファイルの最大サイズ(MB)', '1.0')
+    .option('-o, --output <dir>', '出力ディレクトリ（デフォルト: 入力ファイルと同じ）')
+    .option('-t, --timezone <tz>', 'タイムゾーン変換（IANA標準）')
+    .addHelpText('after', `
+
+例:
+  $ node main.js calendar.ics
+  $ node main.js calendar.ics -s 0.8
+  $ node main.js calendar.ics -s 1.0 -o dist
+  $ node main.js calendar.ics -s 1.0 -o dist -t Asia/Tokyo
+  $ node main.js calendar.ics --timezone America/New_York -o dist
+  $ node main.js --list-timezones
+
+${dateUtils.getTimezoneHelp()}`)
+    .action(async (file, options) => {
+      const maxSizeMB = parseFloat(options.size);
+      const outputDir = options.output || null;
+      const timezone = options.timezone || null;
+
+      // 入力値の検証
+      if (isNaN(maxSizeMB) || maxSizeMB <= 0) {
+        console.error('❌ エラー: サイズは正の数値で指定してください');
+        process.exit(1);
+      }
+
+      // タイムゾーンの検証
+      if (timezone && !dateUtils.isValidTimezone(timezone)) {
+        console.error(`❌ エラー: 無効なタイムゾーン '${timezone}'`);
+        console.error('\n利用可能なタイムゾーン例:');
+        console.error(dateUtils.getTimezoneHelp());
+        process.exit(1);
+      }
+
+      try {
+        const splitter = new ICSSplitter({
+          maxSizeBytes: Math.floor(maxSizeMB * 1024 * 1024),
+          targetTimezone: timezone
+        });
+
+        await splitter.splitICSFile(file, outputDir);
+      } catch (error) {
+        console.error('実行エラー:', error.message);
+        process.exit(1);
+      }
+    });
+
+  // さらにタイムゾーンリスト専用コマンドを追加
+  program
+    .command('list-timezones')
+    .description('利用可能なタイムゾーン例を表示')
+    .action(() => {
+      console.log(dateUtils.getTimezoneHelp());
+    });
+
+  await program.parseAsync();
 }
 
 // ファイルが直接実行された場合のみmainを実行

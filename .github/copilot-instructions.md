@@ -4,4 +4,5 @@
 - 作業後、作業内容とユーザが次に取れる行動を説明すること
 - 作業項目が多い場合は、段階に区切り、git commit を行いながら進めること
   - semantic commit を使用する
+  - コミット時は、git status を確認し、git add では必ずファイル/ディレクトリを指定し、その後 git status で追加されたファイルを確認し、不要なファイルが含まれないようにすること
 - コマンドの出力が確認できない場合、 get last command / check background terminal を使用して確認すること

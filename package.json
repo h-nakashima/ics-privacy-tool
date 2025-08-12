@@ -1,0 +1,21 @@
+{
+  "name": "ics-privacy-tool",
+  "version": "1.0.0",
+  "description": "ICS file privacy tool: split, timezone conversion, and privacy control for Google Calendar",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "start": "node main.js",
+    "split": "node main.js"
+  },
+  "keywords": [
+    "ics", 
+    "privacy", 
+    "calendar", 
+    "google-calendar", 
+    "split", 
+    "timezone"
+  ],
+  "author": "h-nakashima",
+  "license": "MIT"
+}

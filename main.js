@@ -271,12 +271,6 @@ async function main() {
   const program = new Command();
   const dateUtils = new DateUtils();
 
-  // --list-timezones のみの場合の特別処理
-  if (process.argv.includes('--list-timezones')) {
-    console.log(dateUtils.getTimezoneHelp());
-    process.exit(0);
-  }
-
   program
     .name('ics-split')
     .description('ICSファイルを指定サイズで分割するツール')
@@ -287,15 +281,12 @@ async function main() {
     .option('-t, --timezone <tz>', 'タイムゾーン変換（IANA標準）')
     .addHelpText('after', `
 
-例:
+Examples:
   $ node main.js calendar.ics
   $ node main.js calendar.ics -s 0.8
   $ node main.js calendar.ics -s 1.0 -o dist
   $ node main.js calendar.ics -s 1.0 -o dist -t Asia/Tokyo
-  $ node main.js calendar.ics --timezone America/New_York -o dist
-  $ node main.js --list-timezones
-
-${dateUtils.getTimezoneHelp()}`)
+  $ node main.js calendar.ics --timezone America/New_York -o dist`)
     .action(async (file, options) => {
       const maxSizeMB = parseFloat(options.size);
       const outputDir = options.output || null;
@@ -310,8 +301,6 @@ ${dateUtils.getTimezoneHelp()}`)
       // タイムゾーンの検証
       if (timezone && !dateUtils.isValidTimezone(timezone)) {
         console.error(`❌ エラー: 無効なタイムゾーン '${timezone}'`);
-        console.error('\n利用可能なタイムゾーン例:');
-        console.error(dateUtils.getTimezoneHelp());
         process.exit(1);
       }
 
@@ -326,14 +315,6 @@ ${dateUtils.getTimezoneHelp()}`)
         console.error('実行エラー:', error.message);
         process.exit(1);
       }
-    });
-
-  // さらにタイムゾーンリスト専用コマンドを追加
-  program
-    .command('list-timezones')
-    .description('利用可能なタイムゾーン例を表示')
-    .action(() => {
-      console.log(dateUtils.getTimezoneHelp());
     });
 
   await program.parseAsync();

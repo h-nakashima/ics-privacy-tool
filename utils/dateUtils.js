@@ -159,40 +159,6 @@ export class DateUtils {
 
     return line;
   }
-
-  /**
-   * よく使用されるタイムゾーンの例を取得（参考用）
-   * @returns {Array<{name: string, description: string}>}
-   */
-  getCommonTimezoneExamples() {
-    return [
-      { name: 'Asia/Tokyo', description: '日本標準時 (UTC+9)' },
-      { name: 'America/New_York', description: '東部時間 (EST/EDT)' },
-      { name: 'America/Los_Angeles', description: '太平洋時間 (PST/PDT)' },
-      { name: 'America/Chicago', description: '中部時間 (CST/CDT)' },
-      { name: 'America/Denver', description: '山地時間 (MST/MDT)' },
-      { name: 'Europe/London', description: 'イギリス時間 (GMT/BST)' },
-      { name: 'Europe/Paris', description: '中央ヨーロッパ時間 (CET/CEST)' },
-      { name: 'Europe/Berlin', description: 'ドイツ時間 (CET/CEST)' },
-      { name: 'Australia/Sydney', description: 'オーストラリア東部時間' },
-      { name: 'UTC', description: '協定世界時' },
-    ];
-  }
-
-  /**
-   * 利用可能なタイムゾーンのヘルプテキストを生成
-   * @returns {string}
-   */
-  getTimezoneHelp() {
-    const examples = this.getCommonTimezoneExamples();
-    let helpText = '一般的なタイムゾーン（IANA標準）:\n';
-    examples.forEach(tz => {
-      helpText += `  ${tz.name.padEnd(20)} : ${tz.description}\n`;
-    });
-    helpText += '\nその他のタイムゾーンも使用可能です。完全なリストは以下を参照:\n';
-    helpText += 'https://en.wikipedia.org/wiki/List_of_tz_database_time_zones';
-    return helpText;
-  }
 }
 
 export default DateUtils;

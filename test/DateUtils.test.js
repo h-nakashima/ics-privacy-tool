@@ -10,7 +10,6 @@ describe('DateUtils', () => {
       dateUtils = new DateUtils();
       assert.ok(dateUtils instanceof DateUtils);
       assert.ok(typeof dateUtils.isValidTimezone === 'function');
-      assert.ok(typeof dateUtils.getCommonTimezoneExamples === 'function');
     });
   });
 
@@ -29,40 +28,6 @@ describe('DateUtils', () => {
       assert.strictEqual(dateUtils.isValidTimezone(''), false);
       assert.strictEqual(dateUtils.isValidTimezone(null), false);
       assert.strictEqual(dateUtils.isValidTimezone(undefined), false);
-    });
-  });
-
-  describe('getCommonTimezoneExamples', () => {
-    test('一般的なタイムゾーンの例を返す', () => {
-      dateUtils = new DateUtils();
-      const examples = dateUtils.getCommonTimezoneExamples();
-      
-      assert.ok(Array.isArray(examples));
-      assert.ok(examples.length > 0);
-      
-      // 各要素が必要なプロパティを持っていることを確認
-      examples.forEach(tz => {
-        assert.ok(typeof tz.name === 'string');
-        assert.ok(typeof tz.description === 'string');
-      });
-      
-      // Asia/Tokyo が含まれていることを確認
-      const asiaTokyoExample = examples.find(tz => tz.name === 'Asia/Tokyo');
-      assert.ok(asiaTokyoExample);
-      assert.ok(asiaTokyoExample.description.includes('日本標準時'));
-    });
-  });
-
-  describe('getTimezoneHelp', () => {
-    test('ヘルプテキストを生成する', () => {
-      dateUtils = new DateUtils();
-      const helpText = dateUtils.getTimezoneHelp();
-      
-      assert.ok(typeof helpText === 'string');
-      assert.ok(helpText.includes('一般的なタイムゾーン'));
-      assert.ok(helpText.includes('Asia/Tokyo'));
-      assert.ok(helpText.includes('America/New_York'));
-      assert.ok(helpText.includes('wikipedia'));
     });
   });
 
@@ -229,14 +194,6 @@ describe('DateUtils', () => {
         const expectedField = field.split(':')[0];
         assert.strictEqual(result, `${expectedField}:20120915T103000`);
       });
-    });
-  });
-
-  describe('getSupportedTimezones（削除されたメソッド）', () => {
-    test('getSupportedTimezones は削除され、getCommonTimezoneExamples に置き換えられた', () => {
-      dateUtils = new DateUtils();
-      assert.strictEqual(typeof dateUtils.getSupportedTimezones, 'undefined');
-      assert.strictEqual(typeof dateUtils.getCommonTimezoneExamples, 'function');
     });
   });
 

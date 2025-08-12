@@ -1,12 +1,22 @@
 # ICS Privacy Tool
 
-GoogleカレンダーからエクスポートしたICSファイルに対して、分割・タイムゾーン変換を行い、再インポート可能にするNode.jsツールです。
+GoogleカレンダーからエクスポートしたICSファイルのタイムゾーン問題を解決し、1MB制限に対応したファイル分割を行うNode.jsツールです。
+
+## 🎯 解決する問題
+
+### Googleカレンダーのタイムゾーン問題
+Googleカレンダーでは以下の問題が発生します：
+- **エクスポート時**: 日本時間で作成した予定も強制的にUTC（協定世界時）に変換される
+- **インポート時**: UTCで記録された予定は編集画面で協定世界時として表示され、日本標準時に戻らない
+- **表示問題**: カレンダー表示は正しくても、編集時の時刻が9時間ずれて表示される
+
+### ファイルサイズ制限問題  
+- Googleカレンダーは**1MB以下**のICSファイルしかインポートできない
+- 大量の予定があると1MBを超えてインポートが失敗する
 
 ## ✨ 機能
-- 🎯 **1MB制限対応**: Googleカレンダーのファイルサイズ制限に対応
-- ⏰ **タイムゾーン変換**: UTCからAsia/Tokyo等への変換
-- ✂️  **スマート分割**: VEVENTブロック単位での分割（イベントの途中で分割しない）
-- 📊 **進捗表示**: 大きなファイル処理時の進捗を表示
+- 🕐 **タイムゾーン修正**: UTC→任意タイムゾーンで編集時の時刻表示を正しく修正
+- 📁 **1MB制限対応**: 大容量ICSファイルを任意のサイズごとに分割
 
 ## 📋 必要環境
 - Node.js v14.0.0 以上
@@ -26,48 +36,53 @@ node main.js [options] <file>
 - `-V, --version`: バージョンを表示
 
 ### コマンド
-- `list-timezones`: 利用可能なタイムゾーン例を表示
+削除されました。シンプルなCLIインターフェースに統一されています。
 
 ### npmスクリプト
 ```bash
 npm start              # ヘルプを表示
-npm run timezones      # タイムゾーン一覧を表示
+npm test               # テスト実行
 npm run clean          # distディレクトリをクリア
 ```
 
 ### 実行例
 
 ```bash
-# 基本的な分割（1MB制限、distディレクトリに出力）
+# 基本的な分割（1MB制限対応）
 node main.js calendar.ics -o dist
 
-# サイズ指定と日本時間変換
-node main.js calendar.ics -s 0.6 -o dist -t Asia/Tokyo
+# 日本時間に変換 + ファイル分割（推奨）
+node main.js calendar.ics -s 1.0 -o dist -t Asia/Tokyo
 
-# タイムゾーン一覧を確認
-node main.js --list-timezones
+# より小さなサイズで分割
+node main.js calendar.ics -s 0.8 -o dist -t Asia/Tokyo
 
 # ヘルプを表示
 node main.js --help
 ```
 
-## 🌍 対応タイムゾーン（IANA標準）
-- **Asia/Tokyo**: 日本標準時 (UTC+9)
-- **America/New_York**: 東部時間 (EST/EDT)
-- **America/Los_Angeles**: 太平洋時間 (PST/PDT)
-- **America/Chicago**: 中部時間 (CST/CDT)
-- **America/Denver**: 山地時間 (MST/MDT)
-- **Europe/London**: イギリス時間 (GMT/BST)
-- **Europe/Paris**: 中央ヨーロッパ時間 (CET/CEST)
-- **Europe/Berlin**: ドイツ時間 (CET/CEST)
-- **Australia/Sydney**: オーストラリア東部時間
-- **UTC**: 協定世界時
+## 🔧 タイムゾーン変換の仕組み
 
-完全なリストは [IANA Time Zone Database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) を参照してください。
+### 変換前（Googleエクスポート形式）
+```
+DTSTART:20120915T013000Z  ← UTC時刻（協定世界時）
+DTEND:20120915T040000Z
+```
 
-## � 基本的なワークフロー
+### 変換後（日本標準時）  
+```
+DTSTART:20120915T103000   ← JST時刻（9時間加算、Z削除）
+DTEND:20120915T130000
+```
+
+この変換により、Googleカレンダーで予定を編集する際に**正しい日本時間**が表示されます。 
+
+## 📋 基本的なワークフロー
 1. **エクスポート**: GoogleカレンダーからICSファイルをエクスポート
-2. **処理**: このツールで分割・タイムゾーン変換を実行
+2. **変換**: このツールでタイムゾーン修正 + ファイル分割を実行
+   ```bash
+   node main.js calendar.ics -o dist -t Asia/Tokyo
+   ```
 3. **インポート**: 生成された複数のファイルを個別にGoogleカレンダーにインポート
 
 ## 📁 出力ファイル
@@ -77,42 +92,24 @@ node main.js --help
 - `calendar_part3.ics`
 - ...
 
-各ファイルには以下が含まれます：
-- VCALENDARヘッダー
-- VTIMEZONEブロック（タイムゾーン情報）
-- VEVENTブロック（イベントデータ）
-- VCALENDARフッター
-
-## 📥 Google カレンダーへのインポート
-1. 生成された各 `*_part*.ics` ファイルを個別にGoogleカレンダーにインポート
-2. 設定 > インポートとエクスポート > インポート から各ファイルを選択
-3. すべての分割ファイルをインポートすることで完全なカレンダーが復元されます
-
-## ⚠️ 注意事項
-- Node.js v14.0.0以上が必要
-- ES6 Modules使用のため `package.json` に `"type": "module"` が必要
-- 大容量ファイル処理時はメモリ使用量に注意
-- 分割ファイルは元ファイルと同じディレクトリに出力
-
 ## 🆘 トラブルシューティング
 
-### 「0 imported events」エラーが発生する場合
-```bash
-# タイムゾーン変換を指定して実行
+### ⏰ 編集時に時刻が「協定世界時」で表示される場合
+**原因**: UTC→JST変換が行われていない
+
+**解決法**:
+```bash  
+# Asia/Tokyoオプションを追加
 node main.js calendar.ics -o dist -t Asia/Tokyo
 ```
 
-### ファイルサイズが大きすぎる場合
+### 💾 ファイルサイズが大きすぎる場合
+**原因**: 1MBを超えるファイルはGoogleカレンダーにインポートできない
+
+**解決法**:
 ```bash
 # より小さなサイズで分割
-node main.js calendar.ics -s 0.5 -o dist
-```
-
-### 出力ディレクトリが存在しない場合
-```bash
-# distディレクトリを事前に作成
-mkdir -p dist
-node main.js calendar.ics -o dist
+node main.js calendar.ics -s 0.5 -o dist -t Asia/Tokyo
 ```
 
 ## 📄 ライセンス

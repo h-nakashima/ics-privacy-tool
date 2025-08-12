@@ -9,29 +9,60 @@ describe('DateUtils', () => {
     test('DateUtilsインスタンスを正しく作成する', () => {
       dateUtils = new DateUtils();
       assert.ok(dateUtils instanceof DateUtils);
-      assert.ok(typeof dateUtils.timezoneMap === 'object');
+      assert.ok(typeof dateUtils.isValidTimezone === 'function');
+      assert.ok(typeof dateUtils.getCommonTimezoneExamples === 'function');
     });
   });
 
-  describe('normalizeTimezone', () => {
-    test('JST を Asia/Tokyo に正規化する', () => {
+  describe('isValidTimezone', () => {
+    test('有効なタイムゾーンでtrueを返す', () => {
       dateUtils = new DateUtils();
-      assert.strictEqual(dateUtils.normalizeTimezone('JST'), 'Asia/Tokyo');
+      assert.ok(dateUtils.isValidTimezone('Asia/Tokyo'));
+      assert.ok(dateUtils.isValidTimezone('America/New_York'));
+      assert.ok(dateUtils.isValidTimezone('Europe/London'));
+      assert.ok(dateUtils.isValidTimezone('UTC'));
     });
 
-    test('EST を America/New_York に正規化する', () => {
+    test('無効なタイムゾーンでfalseを返す', () => {
       dateUtils = new DateUtils();
-      assert.strictEqual(dateUtils.normalizeTimezone('EST'), 'America/New_York');
+      assert.strictEqual(dateUtils.isValidTimezone('Invalid/Timezone'), false);
+      assert.strictEqual(dateUtils.isValidTimezone(''), false);
+      assert.strictEqual(dateUtils.isValidTimezone(null), false);
+      assert.strictEqual(dateUtils.isValidTimezone(undefined), false);
     });
+  });
 
-    test('PST を America/Los_Angeles に正規化する', () => {
+  describe('getCommonTimezoneExamples', () => {
+    test('一般的なタイムゾーンの例を返す', () => {
       dateUtils = new DateUtils();
-      assert.strictEqual(dateUtils.normalizeTimezone('PST'), 'America/Los_Angeles');
+      const examples = dateUtils.getCommonTimezoneExamples();
+      
+      assert.ok(Array.isArray(examples));
+      assert.ok(examples.length > 0);
+      
+      // 各要素が必要なプロパティを持っていることを確認
+      examples.forEach(tz => {
+        assert.ok(typeof tz.name === 'string');
+        assert.ok(typeof tz.description === 'string');
+      });
+      
+      // Asia/Tokyo が含まれていることを確認
+      const asiaTokyoExample = examples.find(tz => tz.name === 'Asia/Tokyo');
+      assert.ok(asiaTokyoExample);
+      assert.ok(asiaTokyoExample.description.includes('日本標準時'));
     });
+  });
 
-    test('未知のタイムゾーンはそのまま返す', () => {
+  describe('getTimezoneHelp', () => {
+    test('ヘルプテキストを生成する', () => {
       dateUtils = new DateUtils();
-      assert.strictEqual(dateUtils.normalizeTimezone('UNKNOWN/Timezone'), 'UNKNOWN/Timezone');
+      const helpText = dateUtils.getTimezoneHelp();
+      
+      assert.ok(typeof helpText === 'string');
+      assert.ok(helpText.includes('一般的なタイムゾーン'));
+      assert.ok(helpText.includes('Asia/Tokyo'));
+      assert.ok(helpText.includes('America/New_York'));
+      assert.ok(helpText.includes('wikipedia'));
     });
   });
 
@@ -93,21 +124,21 @@ describe('DateUtils', () => {
   });
 
   describe('convertUtcToLocal', () => {
-    test('UTC時間をJSTに変換する', () => {
+    test('UTC時間をAsia/Tokyoに変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertUtcToLocal('20120915T013000Z', 'JST');
+      const result = dateUtils.convertUtcToLocal('20120915T013000Z', 'Asia/Tokyo');
       assert.strictEqual(result, '20120915T103000');
     });
 
-    test('UTC時間をESTに変換する', () => {
+    test('UTC時間をAmerica/New_Yorkに変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertUtcToLocal('20120915T013000Z', 'EST');
+      const result = dateUtils.convertUtcToLocal('20120915T013000Z', 'America/New_York');
       assert.strictEqual(result, '20120914T213000');
     });
 
     test('非UTC時間はそのまま返す', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertUtcToLocal('20120915T103000', 'JST');
+      const result = dateUtils.convertUtcToLocal('20120915T103000', 'Asia/Tokyo');
       assert.strictEqual(result, '20120915T103000');
     });
 
@@ -119,47 +150,54 @@ describe('DateUtils', () => {
 
     test('日付時刻文字列がない場合は元の値を返す', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertUtcToLocal(null, 'JST');
+      const result = dateUtils.convertUtcToLocal(null, 'Asia/Tokyo');
       assert.strictEqual(result, null);
     });
 
-    test('サマータイムを考慮した変換（EST）', () => {
+    test('サマータイムを考慮した変換（America/New_York）', () => {
       dateUtils = new DateUtils();
       // 夏時間期間中の日付でテスト
-      const result = dateUtils.convertUtcToLocal('20120715T013000Z', 'EST');
-      // ESTはAmerica/New_Yorkに正規化されるため、夏時間が適用される
+      const result = dateUtils.convertUtcToLocal('20120715T013000Z', 'America/New_York');
+      // America/New_Yorkは夏時間が適用される
       assert.strictEqual(result, '20120714T213000');
+    });
+
+    test('無効なタイムゾーンでもエラーハンドリングされる', () => {
+      dateUtils = new DateUtils();
+      const result = dateUtils.convertUtcToLocal('20120915T013000Z', 'Invalid/Timezone');
+      // エラーが発生した場合は元の値を返す
+      assert.strictEqual(result, '20120915T013000Z');
     });
   });
 
   describe('convertDateTimeField', () => {
     test('DTSTART フィールドを変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('DTSTART:20120915T013000Z', 'JST');
+      const result = dateUtils.convertDateTimeField('DTSTART:20120915T013000Z', 'Asia/Tokyo');
       assert.strictEqual(result, 'DTSTART:20120915T103000');
     });
 
     test('DTEND フィールドを変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('DTEND:20120915T023000Z', 'JST');
+      const result = dateUtils.convertDateTimeField('DTEND:20120915T023000Z', 'Asia/Tokyo');
       assert.strictEqual(result, 'DTEND:20120915T113000');
     });
 
     test('パラメータ付きフィールドを変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('DTSTART;VALUE=DATE-TIME:20120915T013000Z', 'JST');
+      const result = dateUtils.convertDateTimeField('DTSTART;VALUE=DATE-TIME:20120915T013000Z', 'Asia/Tokyo');
       assert.strictEqual(result, 'DTSTART;VALUE=DATE-TIME:20120915T103000');
     });
 
     test('RRULE内のUNTILパラメータを変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('RRULE:FREQ=WEEKLY;UNTIL=20121015T013000Z', 'JST');
+      const result = dateUtils.convertDateTimeField('RRULE:FREQ=WEEKLY;UNTIL=20121015T013000Z', 'Asia/Tokyo');
       assert.strictEqual(result, 'RRULE:FREQ=WEEKLY;UNTIL=20121015T103000');
     });
 
     test('複数の日時フィールドを持つRRULEを変換する', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('RRULE:FREQ=DAILY;UNTIL=20121215T013000Z;INTERVAL=2', 'JST');
+      const result = dateUtils.convertDateTimeField('RRULE:FREQ=DAILY;UNTIL=20121215T013000Z;INTERVAL=2', 'Asia/Tokyo');
       assert.strictEqual(result, 'RRULE:FREQ=DAILY;UNTIL=20121215T103000;INTERVAL=2');
     });
 
@@ -171,7 +209,7 @@ describe('DateUtils', () => {
 
     test('日時フィールドでない行はそのまま返す', () => {
       dateUtils = new DateUtils();
-      const result = dateUtils.convertDateTimeField('SUMMARY:Test Event', 'JST');
+      const result = dateUtils.convertDateTimeField('SUMMARY:Test Event', 'Asia/Tokyo');
       assert.strictEqual(result, 'SUMMARY:Test Event');
     });
 
@@ -187,33 +225,18 @@ describe('DateUtils', () => {
       ];
 
       fields.forEach(field => {
-        const result = dateUtils.convertDateTimeField(field, 'JST');
+        const result = dateUtils.convertDateTimeField(field, 'Asia/Tokyo');
         const expectedField = field.split(':')[0];
         assert.strictEqual(result, `${expectedField}:20120915T103000`);
       });
     });
   });
 
-  describe('getSupportedTimezones', () => {
-    test('サポートされているタイムゾーンの一覧を返す', () => {
+  describe('getSupportedTimezones（削除されたメソッド）', () => {
+    test('getSupportedTimezones は削除され、getCommonTimezoneExamples に置き換えられた', () => {
       dateUtils = new DateUtils();
-      const timezones = dateUtils.getSupportedTimezones();
-      
-      assert.ok(Array.isArray(timezones));
-      assert.ok(timezones.length > 0);
-      
-      // 各要素が必要なプロパティを持っていることを確認
-      timezones.forEach(tz => {
-        assert.ok(typeof tz.name === 'string');
-        assert.ok(typeof tz.timezone === 'string');
-        assert.ok(typeof tz.description === 'string');
-      });
-      
-      // JST が含まれていることを確認
-      const jst = timezones.find(tz => tz.name === 'JST');
-      assert.ok(jst);
-      assert.strictEqual(jst.timezone, 'Asia/Tokyo');
-      assert.ok(jst.description.includes('日本標準時'));
+      assert.strictEqual(typeof dateUtils.getSupportedTimezones, 'undefined');
+      assert.strictEqual(typeof dateUtils.getCommonTimezoneExamples, 'function');
     });
   });
 

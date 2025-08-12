@@ -22,11 +22,11 @@ describe('ICSSplitter（リファクタリング後）', () => {
     test('オプションを指定してインスタンスを作成する', () => {
       const options = {
         maxSizeBytes: 500000,
-        targetTimezone: 'JST'
+        targetTimezone: 'Asia/Tokyo'
       };
       const splitter = new ICSSplitter(options);
       assert.strictEqual(splitter.maxSizeBytes, 500000);
-      assert.strictEqual(splitter.targetTimezone, 'JST');
+      assert.strictEqual(splitter.targetTimezone, 'Asia/Tokyo');
     });
   });
 
@@ -105,7 +105,7 @@ END:VCALENDAR`;
     });
 
     test('タイムゾーン変換を適用してICSファイルを解析する', () => {
-      const splitter = new ICSSplitter({ targetTimezone: 'JST' });
+      const splitter = new ICSSplitter({ targetTimezone: 'Asia/Tokyo' });
       const icsContent = `BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:Test
@@ -124,7 +124,7 @@ END:VCALENDAR`;
       const dtstart = eventLines.find(line => line.startsWith('DTSTART:'));
       const dtend = eventLines.find(line => line.startsWith('DTEND:'));
       
-      // UTC+9時間でJSTに変換されているはず
+      // UTC+9時間でAsia/Tokyoに変換されているはず
       assert.strictEqual(dtstart, 'DTSTART:20120915T103000');
       assert.strictEqual(dtend, 'DTEND:20120915T113000');
     });
@@ -165,7 +165,7 @@ END:VCALENDAR`;
         // 小さなサイズ制限で分割
         const splitter = new ICSSplitter({
           maxSizeBytes: 1000, // 1KB制限
-          targetTimezone: 'JST'
+          targetTimezone: 'Asia/Tokyo'
         });
         
         const splitFiles = await splitter.splitICSFile(testFile, testDir);
@@ -185,9 +185,9 @@ END:VCALENDAR`;
           
           // タイムゾーン変換が適用されていることを確認
           if (content.includes('DTSTART:')) {
-            // 元のUTC時間（013000Z）がJST（103000）に変換されているかチェック
+            // 元のUTC時間（013000Z）がAsia/Tokyo（103000）に変換されているかチェック
             assert.ok(!content.includes('013000Z'), 'UTC時間が変換されているべき');
-            assert.ok(content.includes('103000'), 'JST時間に変換されているべき');
+            assert.ok(content.includes('103000'), 'Asia/Tokyo時間に変換されているべき');
           }
         }
         
@@ -256,13 +256,13 @@ END:VCALENDAR`;
 
   describe('DateUtilsの統合', () => {
     test('DateUtilsクラスが正しく統合されている', () => {
-      const splitter = new ICSSplitter({ targetTimezone: 'JST' });
+      const splitter = new ICSSplitter({ targetTimezone: 'Asia/Tokyo' });
       
       // DateUtilsインスタンスが作成されていることを確認
       assert.ok(splitter.dateUtils);
       assert.ok(typeof splitter.dateUtils.convertDateTimeField === 'function');
       assert.ok(typeof splitter.dateUtils.convertUtcToLocal === 'function');
-      assert.ok(typeof splitter.dateUtils.normalizeTimezone === 'function');
+      assert.ok(typeof splitter.dateUtils.isValidTimezone === 'function');
     });
 
     test('手動の日付処理メソッドが削除されている', () => {
@@ -272,6 +272,10 @@ END:VCALENDAR`;
       assert.strictEqual(typeof splitter.convertUtcToLocal, 'undefined');
       assert.strictEqual(typeof splitter.getTimezoneOffset, 'undefined');
       assert.strictEqual(typeof splitter.convertDateTimeField, 'undefined');
+      
+      // 新しいメソッドがDateUtilsに移動していることを確認
+      assert.strictEqual(typeof splitter.dateUtils.convertUtcToLocal, 'function');
+      assert.strictEqual(typeof splitter.dateUtils.convertDateTimeField, 'function');
     });
   });
 });

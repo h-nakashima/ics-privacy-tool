@@ -75,7 +75,7 @@ END:VCALENDAR`;
         // リファクタリング後のコードでテスト実行
         const splitter = new ICSSplitter({
           maxSizeBytes: 800, // 小さなサイズで分割確認
-          targetTimezone: 'JST'
+          targetTimezone: 'Asia/Tokyo'
         });
 
         const splitFiles = await splitter.splitICSFile(testFile, testDir);
@@ -93,7 +93,7 @@ END:VCALENDAR`;
           
           // タイムゾーン変換の検証
           if (content.includes('DTSTART:')) {
-            // 1:30 UTC → 10:30 JST
+            // 1:30 UTC → 10:30 Asia/Tokyo
             if (content.includes('20120915T013000Z')) {
               assert.fail('UTC時間が変換されていない');
             }
@@ -101,7 +101,7 @@ END:VCALENDAR`;
               totalEvents++;
             }
             
-            // 9:30 UTC → 18:30 JST  
+            // 9:30 UTC → 18:30 Asia/Tokyo  
             if (content.includes('20120915T093000Z')) {
               assert.fail('UTC時間が変換されていない');
             }
@@ -109,7 +109,7 @@ END:VCALENDAR`;
               totalEvents++;
             }
             
-            // 23:30 UTC → 翌日8:30 JST
+            // 23:30 UTC → 翌日8:30 Asia/Tokyo
             if (content.includes('20120915T233000Z')) {
               assert.fail('UTC時間が変換されていない');
             }
@@ -170,7 +170,7 @@ END:VCALENDAR`;
 
         const splitter = new ICSSplitter({
           maxSizeBytes: 1500,
-          targetTimezone: 'JST'
+          targetTimezone: 'Asia/Tokyo'
         });
 
         const splitFiles = await splitter.splitICSFile(testFile, testDir);
@@ -205,7 +205,7 @@ END:VCALENDAR`;
           // RRULE内のUNTILも変換されている
           if (content.includes('RRULE:') && content.includes('UNTIL=')) {
             assert.ok(!content.includes('UNTIL=20121215T013000Z'), 'RRULE UNTIL UTC時間が変換されている');
-            assert.ok(content.includes('UNTIL=20121215T103000'), 'RRULE UNTIL JST時間に変換されている');
+            assert.ok(content.includes('UNTIL=20121215T103000'), 'RRULE UNTIL Asia/Tokyo時間に変換されている');
           }
 
           // パラメータ付きフィールドも変換されている
@@ -241,7 +241,7 @@ END:VCALENDAR`;
         await fs.writeFile(testFile, invalidICS);
 
         const splitter = new ICSSplitter({
-          targetTimezone: 'JST'
+          targetTimezone: 'Asia/Tokyo'
         });
 
         // エラーが発生せずに処理が完了することを確認
@@ -321,7 +321,7 @@ END:VCALENDAR`;
         
         const splitter = new ICSSplitter({
           maxSizeBytes: 5000, // 5KB制限
-          targetTimezone: 'JST'
+          targetTimezone: 'Asia/Tokyo'
         });
 
         const splitFiles = await splitter.splitICSFile(testFile, testDir);

@@ -11,27 +11,24 @@ dayjs.extend(timezone);
  */
 export class DateUtils {
   constructor() {
-    // タイムゾーンマッピング
-    this.timezoneMap = {
-      'JST': 'Asia/Tokyo',
-      'Asia/Tokyo': 'Asia/Tokyo',
-      'EST': 'America/New_York',
-      'PST': 'America/Los_Angeles',
-      'GMT': 'GMT',
-      'UTC': 'UTC',
-      'CET': 'Europe/Berlin',
-      'CST': 'America/Chicago',
-      'MST': 'America/Denver',
-    };
+    // dayjs でサポートされている標準的なタイムゾーンを直接使用
   }
 
   /**
-   * タイムゾーン名を正規化
+   * タイムゾーン名が有効かどうかをチェック
    * @param {string} timezone - タイムゾーン名
-   * @returns {string} - 正規化されたタイムゾーン名
+   * @returns {boolean} - 有効なタイムゾーンかどうか
    */
-  normalizeTimezone(timezone) {
-    return this.timezoneMap[timezone] || timezone;
+  isValidTimezone(timezone) {
+    if (!timezone) return false;
+    
+    try {
+      // 現在時刻でタイムゾーンが使用可能かテスト
+      dayjs().tz(timezone);
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   /**
@@ -84,7 +81,7 @@ export class DateUtils {
   /**
    * UTCからローカルタイムゾーンに変換
    * @param {string} utcDateTime - UTC日時文字列（例: "20120915T013000Z"）
-   * @param {string} targetTimezone - 変換先タイムゾーン
+   * @param {string} targetTimezone - 変換先タイムゾーン（dayjs標準形式）
    * @returns {string} - 変換後の日時文字列（例: "20120915T103000"）
    */
   convertUtcToLocal(utcDateTime, targetTimezone) {
@@ -105,14 +102,13 @@ export class DateUtils {
         return utcDateTime;
       }
 
-      // 指定されたタイムゾーンに変換
-      const normalizedTimezone = this.normalizeTimezone(targetTimezone);
-      const localMoment = utcMoment.tz(normalizedTimezone);
+      // 指定されたタイムゾーンに変換（dayjsが直接処理）
+      const localMoment = utcMoment.tz(targetTimezone);
 
       // ICS形式に戻す（Zサフィックスなし）
       return this.formatToICS(localMoment, false);
     } catch (error) {
-      console.warn(`タイムゾーン変換エラー: ${error.message} - ${utcDateTime}`);
+      console.warn(`タイムゾーン変換エラー: ${error.message} - ${utcDateTime} -> ${targetTimezone}`);
       return utcDateTime;
     }
   }
@@ -165,21 +161,37 @@ export class DateUtils {
   }
 
   /**
-   * サポートされているタイムゾーンの一覧を取得
-   * @returns {Array<{name: string, timezone: string, description: string}>}
+   * よく使用されるタイムゾーンの例を取得（参考用）
+   * @returns {Array<{name: string, description: string}>}
    */
-  getSupportedTimezones() {
+  getCommonTimezoneExamples() {
     return [
-      { name: 'JST', timezone: 'Asia/Tokyo', description: '日本標準時 (+9)' },
-      { name: 'Asia/Tokyo', timezone: 'Asia/Tokyo', description: '日本標準時 (+9)' },
-      { name: 'EST', timezone: 'America/New_York', description: '東部標準時' },
-      { name: 'PST', timezone: 'America/Los_Angeles', description: '太平洋標準時' },
-      { name: 'GMT', timezone: 'GMT', description: 'グリニッジ標準時 (0)' },
-      { name: 'UTC', timezone: 'UTC', description: '協定世界時 (0)' },
-      { name: 'CET', timezone: 'Europe/Berlin', description: '中央ヨーロッパ時間' },
-      { name: 'CST', timezone: 'America/Chicago', description: '中部標準時' },
-      { name: 'MST', timezone: 'America/Denver', description: '山地標準時' },
+      { name: 'Asia/Tokyo', description: '日本標準時 (UTC+9)' },
+      { name: 'America/New_York', description: '東部時間 (EST/EDT)' },
+      { name: 'America/Los_Angeles', description: '太平洋時間 (PST/PDT)' },
+      { name: 'America/Chicago', description: '中部時間 (CST/CDT)' },
+      { name: 'America/Denver', description: '山地時間 (MST/MDT)' },
+      { name: 'Europe/London', description: 'イギリス時間 (GMT/BST)' },
+      { name: 'Europe/Paris', description: '中央ヨーロッパ時間 (CET/CEST)' },
+      { name: 'Europe/Berlin', description: 'ドイツ時間 (CET/CEST)' },
+      { name: 'Australia/Sydney', description: 'オーストラリア東部時間' },
+      { name: 'UTC', description: '協定世界時' },
     ];
+  }
+
+  /**
+   * 利用可能なタイムゾーンのヘルプテキストを生成
+   * @returns {string}
+   */
+  getTimezoneHelp() {
+    const examples = this.getCommonTimezoneExamples();
+    let helpText = '一般的なタイムゾーン（IANA標準）:\n';
+    examples.forEach(tz => {
+      helpText += `  ${tz.name.padEnd(20)} : ${tz.description}\n`;
+    });
+    helpText += '\nその他のタイムゾーンも使用可能です。完全なリストは以下を参照:\n';
+    helpText += 'https://en.wikipedia.org/wiki/List_of_tz_database_time_zones';
+    return helpText;
   }
 }
 

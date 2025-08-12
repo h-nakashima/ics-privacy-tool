@@ -271,26 +271,23 @@ async function main() {
   
   if (args.length === 0) {
     const dateUtils = new DateUtils();
-    const supportedTimezones = dateUtils.getSupportedTimezones();
     
-    console.log('使用方法: node split-ics-simple.js <input-file> [max-size-mb] [output-dir] [timezone]');
+    console.log('使用方法: node main.js <input-file> [max-size-mb] [output-dir] [timezone]');
     console.log('');
     console.log('例:');
-    console.log('  node split-ics-simple.js calendar.ics');
-    console.log('  node split-ics-simple.js calendar.ics 0.8');
-    console.log('  node split-ics-simple.js calendar.ics 1.0 ./output');
-    console.log('  node split-ics-simple.js calendar.ics 1.0 ./output JST');
+    console.log('  node main.js calendar.ics');
+    console.log('  node main.js calendar.ics 0.8');
+    console.log('  node main.js calendar.ics 1.0 ./output');
+    console.log('  node main.js calendar.ics 1.0 ./output Asia/Tokyo');
+    console.log('  node main.js calendar.ics 1.0 ./output America/New_York');
     console.log('');
     console.log('パラメータ:');
     console.log('  input-file    : 分割するICSファイル');
     console.log('  max-size-mb   : 各ファイルの最大サイズ(MB) デフォルト: 1.0');
     console.log('  output-dir    : 出力ディレクトリ デフォルト: 入力ファイルと同じ');
-    console.log('  timezone      : 変換先タイムゾーン デフォルト: 変換なし');
+    console.log('  timezone      : 変換先タイムゾーン（IANA標準） デフォルト: 変換なし');
     console.log('');
-    console.log('対応タイムゾーン:');
-    supportedTimezones.forEach(tz => {
-      console.log(`  ${tz.name} : ${tz.description}`);
-    });
+    console.log(dateUtils.getTimezoneHelp());
     process.exit(1);
   }
   
@@ -298,6 +295,17 @@ async function main() {
   const maxSizeMB = parseFloat(args[1]) || 1.0;
   const outputDir = args[2] || null;
   const timezone = args[3] || null;
+  
+  // タイムゾーンの検証
+  if (timezone) {
+    const dateUtils = new DateUtils();
+    if (!dateUtils.isValidTimezone(timezone)) {
+      console.error(`❌ エラー: 無効なタイムゾーン '${timezone}'`);
+      console.error('');
+      console.error(dateUtils.getTimezoneHelp());
+      process.exit(1);
+    }
+  }
   
   const splitter = new ICSSplitter({
     maxSizeBytes: Math.floor(maxSizeMB * 1024 * 1024),

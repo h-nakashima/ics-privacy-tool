@@ -6,16 +6,21 @@
   "type": "module",
   "scripts": {
     "start": "node main.js",
-    "split": "node main.js"
+    "split": "node main.js",
+    "test": "node --test",
+    "test:watch": "node --test --watch"
   },
   "keywords": [
-    "ics", 
-    "privacy", 
-    "calendar", 
-    "google-calendar", 
-    "split", 
+    "ics",
+    "privacy",
+    "calendar",
+    "google-calendar",
+    "split",
     "timezone"
   ],
   "author": "h-nakashima",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "dayjs": "^1.11.13"
+  }
 }

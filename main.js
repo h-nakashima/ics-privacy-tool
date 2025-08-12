@@ -1,113 +1,13 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { DateUtils } from './utils/dateUtils.js';
 
 class ICSSplitter {
   constructor(options = {}) {
     this.maxSizeBytes = options.maxSizeBytes || 1000000; // 1MB default
     this.encoding = 'utf8';
     this.targetTimezone = options.targetTimezone || null; // 変換先タイムゾーン
-  }
-
-  /**
-   * UTCからローカルタイムゾーンに変換
-   * @param {string} utcDateTime - UTC日時文字列（例: "20120915T013000Z"）
-   * @param {number} offsetHours - 時差（時間）
-   * @returns {string} - 変換後の日時文字列（例: "20120915T103000"）
-   */
-  convertUtcToLocal(utcDateTime, offsetHours) {
-    if (!utcDateTime.endsWith('Z')) {
-      return utcDateTime; // UTCでない場合はそのまま返す
-    }
-
-    // "20120915T013000Z" → "20120915T013000" に変換
-    const dateTimeStr = utcDateTime.slice(0, -1);
-    
-    // 日時をパース
-    const year = parseInt(dateTimeStr.substring(0, 4));
-    const month = parseInt(dateTimeStr.substring(4, 6)) - 1; // 月は0から始まる
-    const day = parseInt(dateTimeStr.substring(6, 8));
-    const hour = parseInt(dateTimeStr.substring(9, 11));
-    const minute = parseInt(dateTimeStr.substring(11, 13));
-    const second = parseInt(dateTimeStr.substring(13, 15));
-
-    // UTCのDateオブジェクトを作成
-    const utcDate = new Date(Date.UTC(year, month, day, hour, minute, second));
-    
-    // 時差を適用
-    const localDate = new Date(utcDate.getTime() + (offsetHours * 60 * 60 * 1000));
-
-    // フォーマットして返す
-    const yyyy = localDate.getUTCFullYear();
-    const mm = String(localDate.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(localDate.getUTCDate()).padStart(2, '0');
-    const hh = String(localDate.getUTCHours()).padStart(2, '0');
-    const min = String(localDate.getUTCMinutes()).padStart(2, '0');
-    const ss = String(localDate.getUTCSeconds()).padStart(2, '0');
-
-    return `${yyyy}${mm}${dd}T${hh}${min}${ss}`;
-  }
-
-  /**
-   * タイムゾーン名から時差を取得
-   * @param {string} timezone - タイムゾーン名
-   * @returns {number} - 時差（時間）
-   */
-  getTimezoneOffset(timezone) {
-    const timezoneMap = {
-      'JST': 9,      // Japan Standard Time
-      'Asia/Tokyo': 9,
-      'EST': -5,     // Eastern Standard Time
-      'PST': -8,     // Pacific Standard Time
-      'GMT': 0,      // Greenwich Mean Time
-      'UTC': 0,      // Coordinated Universal Time
-      'CET': 1,      // Central European Time
-      'CST': -6,     // Central Standard Time
-      'MST': -7,     // Mountain Standard Time
-    };
-
-    return timezoneMap[timezone] || 0;
-  }
-
-  /**
-   * 日時フィールドを変換
-   * @param {string} line - 処理する行
-   * @returns {string} - 変換後の行
-   */
-  convertDateTimeField(line) {
-    if (!this.targetTimezone) {
-      return line; // タイムゾーン指定がない場合はそのまま
-    }
-
-    const offsetHours = this.getTimezoneOffset(this.targetTimezone);
-    const dateTimeFields = ['DTSTART', 'DTEND', 'DTSTAMP', 'CREATED', 'LAST-MODIFIED', 'ACKNOWLEDGED', 'TRIGGER', 'X-APPLE-SUGGESTION-INFO-TIMESTAMP'];
-    
-    for (const field of dateTimeFields) {
-      if (line.startsWith(`${field}:`)) {
-        const dateTimeValue = line.substring(field.length + 1);
-        const convertedValue = this.convertUtcToLocal(dateTimeValue, offsetHours);
-        return `${field}:${convertedValue}`;
-      }
-      // パラメータ付きの場合も考慮（例: DTSTART;VALUE=DATE-TIME:）
-      if (line.startsWith(`${field};`)) {
-        const colonIndex = line.indexOf(':');
-        if (colonIndex !== -1) {
-          const prefix = line.substring(0, colonIndex + 1);
-          const dateTimeValue = line.substring(colonIndex + 1);
-          const convertedValue = this.convertUtcToLocal(dateTimeValue, offsetHours);
-          return `${prefix}${convertedValue}`;
-        }
-      }
-    }
-
-    // RRULE内のUNTILパラメータを変換
-    if (line.startsWith('RRULE:') && line.includes('UNTIL=')) {
-      return line.replace(/UNTIL=([0-9T]+Z)/g, (match, dateTime) => {
-        const convertedValue = this.convertUtcToLocal(dateTime, offsetHours);
-        return `UNTIL=${convertedValue}`;
-      });
-    }
-
-    return line;
+    this.dateUtils = new DateUtils(); // 日付処理ユーティリティ
   }
 
   /**
@@ -173,7 +73,7 @@ class ICSSplitter {
       
       // タイムゾーン変換を適用（イベント内の日時フィールドのみ）
       if (eventDepth > 0) {
-        line = this.convertDateTimeField(line);
+        line = this.dateUtils.convertDateTimeField(line, this.targetTimezone);
       }
       
       // 空行も含めてそのまま保持
@@ -370,6 +270,9 @@ async function main() {
   const args = process.argv.slice(2);
   
   if (args.length === 0) {
+    const dateUtils = new DateUtils();
+    const supportedTimezones = dateUtils.getSupportedTimezones();
+    
     console.log('使用方法: node split-ics-simple.js <input-file> [max-size-mb] [output-dir] [timezone]');
     console.log('');
     console.log('例:');
@@ -385,11 +288,9 @@ async function main() {
     console.log('  timezone      : 変換先タイムゾーン デフォルト: 変換なし');
     console.log('');
     console.log('対応タイムゾーン:');
-    console.log('  JST, Asia/Tokyo : 日本標準時 (+9)');
-    console.log('  EST : 東部標準時 (-5)');
-    console.log('  PST : 太平洋標準時 (-8)');
-    console.log('  GMT, UTC : グリニッジ標準時 (0)');
-    console.log('  CET : 中央ヨーロッパ時間 (+1)');
+    supportedTimezones.forEach(tz => {
+      console.log(`  ${tz.name} : ${tz.description}`);
+    });
     process.exit(1);
   }
   

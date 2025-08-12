@@ -2,13 +2,17 @@ import fs from 'fs/promises';
 import path from 'path';
 import { Command } from 'commander';
 import { DateUtils } from './utils/dateUtils.js';
+import { PrivacyUtils } from './utils/privacyUtils.js';
 
 class ICSSplitter {
   constructor(options = {}) {
     this.maxSizeBytes = options.maxSizeBytes || 1000000; // 1MB default
     this.encoding = 'utf8';
     this.targetTimezone = options.targetTimezone || null; // 変換先タイムゾーン
+    this.privatizeBefore = options.privatizeBefore || null; // 指定日以前を非公開化
+    this.privatizeAll = options.privatizeAll || false; // 全て非公開化
     this.dateUtils = new DateUtils(); // 日付処理ユーティリティ
+    this.privacyUtils = new PrivacyUtils(); // プライバシー処理ユーティリティ
   }
 
   /**
@@ -96,7 +100,16 @@ class ICSSplitter {
         currentEvent = [line];
       } else if (line.trim() === 'END:VEVENT') {
         currentEvent.push(line);
-        result.events.push([...currentEvent]);
+        
+        // プライバシー処理を適用
+        if (this.privatizeAll || this.privatizeBefore) {
+          const eventLines = [...currentEvent];
+          const processedEvent = this.applyPrivacyProcessing(eventLines);
+          result.events.push(processedEvent);
+        } else {
+          result.events.push([...currentEvent]);
+        }
+        
         currentEvent = [];
         eventDepth = 0;
         currentSection = 'header';
@@ -115,6 +128,27 @@ class ICSSplitter {
   }
 
   /**
+   * イベントにプライバシー処理を適用
+   * @param {Array} eventLines - イベントの行配列
+   * @returns {Array} 処理後のイベント行配列
+   */
+  applyPrivacyProcessing(eventLines) {
+    // 全て非公開化の場合
+    if (this.privatizeAll) {
+      return this.privacyUtils.privatizeEvent(eventLines);
+    }
+    
+    // 指定日以前を非公開化の場合
+    if (this.privatizeBefore) {
+      const eventStartDate = this.privacyUtils.extractEventStartDate(eventLines);
+      if (eventStartDate && this.privacyUtils.shouldPrivatizeEvent(eventStartDate, this.privatizeBefore)) {
+        return this.privacyUtils.privatizeEvent(eventLines);
+      }
+    }
+    
+    // 条件に該当しない場合はそのまま返す
+    return eventLines;
+  }  /**
    * 分割処理を実行
    * @param {object} parsedICS - 解析されたICS構造
    * @param {string} inputFilePath - 入力ファイルパス
@@ -279,6 +313,8 @@ async function main() {
     .option('-s, --size <mb>', '各ファイルの最大サイズ(MB)', '1.0')
     .option('-o, --output <dir>', '出力ディレクトリ（デフォルト: 入力ファイルと同じ）')
     .option('-t, --timezone <tz>', 'タイムゾーン変換（IANA標準）')
+    .option('--privatize-before <date>', '指定日以前のイベントを非公開化（YYYY-MM-DD形式）')
+    .option('--privatize-all', '全てのイベントを非公開化')
     .addHelpText('after', `
 
 Examples:
@@ -286,15 +322,25 @@ Examples:
   $ node main.js calendar.ics -s 0.8
   $ node main.js calendar.ics -s 1.0 -o dist
   $ node main.js calendar.ics -s 1.0 -o dist -t Asia/Tokyo
-  $ node main.js calendar.ics --timezone America/New_York -o dist`)
+  $ node main.js calendar.ics --timezone America/New_York -o dist
+  $ node main.js calendar.ics --privatize-before 2024-01-01
+  $ node main.js calendar.ics --privatize-all`)
     .action(async (file, options) => {
       const maxSizeMB = parseFloat(options.size);
       const outputDir = options.output || null;
       const timezone = options.timezone || null;
+      const privatizeBefore = options.privatizeBefore || null;
+      const privatizeAll = options.privatizeAll || false;
 
       // 入力値の検証
       if (isNaN(maxSizeMB) || maxSizeMB <= 0) {
         console.error('❌ エラー: サイズは正の数値で指定してください');
+        process.exit(1);
+      }
+
+      // プライバシー日付の検証
+      if (privatizeBefore && !new PrivacyUtils().isValidDate(privatizeBefore)) {
+        console.error(`❌ エラー: 無効な日付形式 '${privatizeBefore}' (YYYY-MM-DD形式で入力してください)`);
         process.exit(1);
       }
 
@@ -307,7 +353,9 @@ Examples:
       try {
         const splitter = new ICSSplitter({
           maxSizeBytes: Math.floor(maxSizeMB * 1024 * 1024),
-          targetTimezone: timezone
+          targetTimezone: timezone,
+          privatizeBefore: privatizeBefore,
+          privatizeAll: privatizeAll
         });
 
         await splitter.splitICSFile(file, outputDir);
